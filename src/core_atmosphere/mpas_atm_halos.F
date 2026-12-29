@@ -9,11 +9,16 @@ module mpas_atm_halos
    use mpas_derived_types
    use mpas_pool_routines
    use mpas_log, only : mpas_log_write, mpas_log_info
+   use mpas_timer, only : mpas_timer_start, mpas_timer_stop
+   use mpas_threading, only : mpas_threading_in_parallel
 
    ! Provides definition of halo_exchange_routine
 #include "mpas_halo_interface.inc"
 
    procedure (halo_exchange_routine), pointer :: exchange_halo_group
+
+   ! Routine selected by config_halo_exch_method; called through timed_halo_exchange
+   procedure (halo_exchange_routine), pointer, private :: selected_halo_exchange => null()
 
 
    contains
@@ -169,7 +174,8 @@ module mpas_atm_halos
          !
          ! Set routine to exchange a halo group
          !
-         exchange_halo_group => mpas_dmpar_exch_group_full_halo_exch
+         selected_halo_exchange => mpas_dmpar_exch_group_full_halo_exch
+         exchange_halo_group => timed_halo_exchange
 
       else if (trim(config_halo_exch_method) == 'mpas_halo') then
 
@@ -302,7 +308,8 @@ module mpas_atm_halos
          !
          ! Set routine to exchange a halo group
          !
-         exchange_halo_group => mpas_halo_exch_group_full_halo_exch
+         selected_halo_exchange => mpas_halo_exch_group_full_halo_exch
+         exchange_halo_group => timed_halo_exchange
 
       else
 
@@ -319,6 +326,40 @@ module mpas_atm_halos
       ierr = 0
 
    end subroutine atm_build_halo_groups
+
+
+   !-----------------------------------------------------------------------
+   !  routine timed_halo_exchange
+   !
+   !> \brief Exchanges the halos of a named group inside the timer 'halo_exchange'
+   !> \details
+   !>  The timer covers packing, MPI, unpacking, and any wait for a neighbor
+   !>  that is still computing.
+   !>
+   !>  Timers contain OpenMP barriers, so they would deadlock when only the
+   !>  master thread gets here. Exchanges made inside an active parallel region,
+   !>  such as those in monotonic scalar transport, are therefore not timed.
+   !
+   !-----------------------------------------------------------------------
+   subroutine timed_halo_exchange(domain, halo_group, withGPUAwareMPI, ierr)
+
+      ! Arguments
+      type (domain_type), intent(inout) :: domain
+      character(len=*), intent(in) :: halo_group
+      logical, intent(in), optional :: withGPUAwareMPI
+      integer, intent(out), optional :: ierr
+
+      ! Local variables
+      logical :: use_timer
+
+
+      use_timer = .not. mpas_threading_in_parallel()
+
+      if (use_timer) call mpas_timer_start('halo_exchange')
+      call selected_halo_exchange(domain, halo_group, withGPUAwareMPI, ierr)
+      if (use_timer) call mpas_timer_stop('halo_exchange')
+
+   end subroutine timed_halo_exchange
 
 
    !-----------------------------------------------------------------------
