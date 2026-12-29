@@ -39,10 +39,39 @@ match it, then submit again. Do this before relying on the baseline for physics 
 
 If the `debug` queue or 30 minutes does not suit, override them: `sbatch -A <account> -q batch -t 01:00:00 job_check.sh`
 
+## Profile it
+
+`job_profile.sh` records the performance baseline for the version with the timer, on one node:
+
+| Step | Build | Result |
+|---|---|---|
+| 5 timing runs | normal | `timeN.timers.log`, and the run-to-run spread |
+| mpiP | older `mpi` interface | `rank_times.csv`: non-MPI and MPI seconds for every rank |
+| gprof | `-pg` | `gprof_flat_all_ranks.log`, `gprof_calls_all_ranks.log`, and one flat profile each for the ranks with the least, median and most computation |
+
+1. Build mpiP once with the same compiler and MPI modules (https://github.com/LLNL/mpiP, `make shared`), and set
+   `MPIP_LIB` in `env.sh` to the full path of `libmpiP.so`. If it does not compile with an Open MPI based library such
+   as HPC-X, configure it with `--disable-mpi-partitioned`; MPAS does not use that feature.
+2. Build with `build.sh` as above, then again with `build.sh gprof mpip`. mpiP needs its own build because it cannot
+   see calls made through the `mpi_f08` interface, which MPAS normally uses.
+3. `sbatch -A <account> job_profile.sh`, then bring back its `results` directory.
+
+How to read it:
+
+- Use only the timing runs to compare speed. gprof slows the model, and more so in small routines.
+- MPI time includes waiting for slower ranks. Uneven computation across ranks points to load imbalance.
+- mpiP covers the whole program, including startup. Output files are turned off, and a longer `PROFILE_HOURS` makes
+  startup matter less. Non-MPI time also contains any file access that does not go through MPI.
+- gprof does not see time inside shared libraries such as MPI, and it cannot measure GPU work.
+- Profile with real-data initial conditions. The idealized case has no physics, so its hot routines are misleading.
+
 ## Tested so far
 
 On a workstation, not on Ursa: GNU Fortran 16.2, single precision, 480 km mesh, idealized case without physics,
 4 and 2 ranks, one thread. All six comparisons were bit-for-bit identical (214 variables in the 12-hour restart file).
+
+The profiling job was tested in the same setup with 4 ranks. The normal, mpiP and gprof builds printed the same
+global minimum and maximum winds at every step. Its timings say nothing about Ursa.
 
 **Keep `OMP_NUM_THREADS=1` for these checks.** In the same setup, the unmodified baseline built with `OPENMP=true`
 was not reproducible with 2 ranks and 2 threads: identical runs differed, and one produced NaN and crashed. The

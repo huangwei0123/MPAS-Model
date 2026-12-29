@@ -18,6 +18,10 @@ export LAUNCH="${LAUNCH:-srun -n}"            # followed by the rank count
 export PYTHON="${PYTHON:-python3}"            # needs numpy and netCDF4
 export GPMETIS="${GPMETIS:-gpmetis}"          # used if a partition file is missing
 export BASE_COMMIT="${BASE_COMMIT:-f34984b2c}"
+export GPROF_FLAGS="${GPROF_FLAGS:--pg}"         # added to compile and link flags of the gprof build
+export MPIP_LIB="${MPIP_LIB:-}"               # full path of libmpiP.so, for job_profile.sh
+export REPEATS="${REPEATS:-5}"                 # timing runs, for job_profile.sh
+export PROFILE_HOURS="${PROFILE_HOURS:-24}"   # simulated hours per profiling run, two digits
 
 # Initial conditions. Empty: create the idealized baroclinic wave (dynamics only, no input data needed).
 # Set it to a real-data init file to run the mesoscale_reference physics suite.
