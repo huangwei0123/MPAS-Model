@@ -159,7 +159,7 @@ The first command took 6 minutes and the second 7. `build.sh` makes two versions
 bash perf/001-baseline/job_profile.sh
 ```
 
-This takes about 5 minutes; keep the PC from going to sleep. It ends with `Bring back:` and the name of the results directory. `env_pc.sh` lists
+This takes about 5 minutes; keep the PC from going to sleep, which spoils the times. It ends with `Bring back:` and the name of the results directory. `env_pc.sh` lists
 the settings; set them before sourcing it, for example `export RANKS=8`.
 
 ### 11. Turn the results into one value per rank
@@ -198,6 +198,35 @@ Before trusting a hot spot:
 - The idealized case has no physics, which is where geographic hot spots mostly come from. Use real-data initial
   conditions (`INIT_FILE` and `START_TIME`) for the real study.
 - Use the map of a PC run only to test the tools.
+
+## Part 4: compare 1, 2 and 4 CPUs
+
+Do steps 8 and 9 first. Then make one profile for each number of ranks, **one after the other**: runs at the same time
+would slow each other down. Close other programs, plug the PC in, and keep it from going to sleep.
+
+```bash
+conda activate mpas-model
+cd ~/mpas/MPAS-Model
+for n in 1 2 4; do
+    ( export RANKS=$n
+      source perf/local/env_pc.sh
+      bash perf/001-baseline/job_profile.sh > ~/mpas/profile/scale_$n.log 2>&1 )
+    tail -n 1 ~/mpas/profile/scale_$n.log
+done
+```
+
+The three took about 15 minutes in all. Each run prints its results directory, which is under `~/mpas/profile/runs`. The parentheses matter:
+they keep the settings of one run from carrying over to the next.
+
+Then draw the three plots, with your copy of `mpas-utils` in place of `MPAS_UTILS`:
+
+```bash
+conda activate mpas-utils
+python MPAS_UTILS/plot_scaling.py $(sed -n 's/^Bring back: //p' ~/mpas/profile/scale_[124].log) -o ~/mpas/scaling.png
+```
+
+It shows computing time, communication time, and both together, and prints the numbers with the speedups. The times are
+averages over the ranks for the whole program, from mpiP. Communication includes waiting for other ranks.
 
 ## If something goes wrong
 
