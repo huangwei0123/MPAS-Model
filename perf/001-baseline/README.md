@@ -47,7 +47,7 @@ If the `debug` queue or 30 minutes does not suit, override them: `sbatch -A <acc
 |---|---|---|
 | 5 timing runs | normal | `timeN.timers.log`, and the run-to-run spread |
 | mpiP | older `mpi` interface | `rank_times.csv`: non-MPI and MPI seconds for every rank |
-| gprof | `-pg` | `gprof_flat_all_ranks.log`, `gprof_calls_all_ranks.log`, and one flat profile each for the ranks with the least, median and most computation |
+| gprof | `-pg` | `gprof_flat_all_ranks.log`, `gprof_calls_all_ranks.log`, and one flat profile per rank in `gprof_ranks/`. `selected_ranks.log` names the ranks with the least, median and most computation |
 
 1. Build mpiP once with the same compiler and MPI modules (https://github.com/LLNL/mpiP, `make shared`), and set
    `MPIP_LIB` in `env.sh` to the full path of `libmpiP.so`. If it does not compile with an Open MPI based library such
@@ -55,6 +55,10 @@ If the `debug` queue or 30 minutes does not suit, override them: `sbatch -A <acc
 2. Build with `build.sh` as above, then again with `build.sh gprof mpip`. mpiP needs its own build because it cannot
    see calls made through the `mpi_f08` interface, which MPAS normally uses.
 3. `sbatch -A <account> job_profile.sh`, then bring back its `results` directory.
+
+To color the globe by what each rank measured, turn the results into one value per rank with `make_rank_profile.py` from the
+`mpas-utils` repository, and view them with StarViewer; see `perf/local/README.md`, steps 11 and 12. The results include the
+partition file for this.
 
 How to read it:
 

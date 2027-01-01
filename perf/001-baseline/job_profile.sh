@@ -63,10 +63,15 @@ n=$(find . -name 'gmon.rank*' | wc -l)
 [ "$n" -eq "$RANKS" ] || { echo "ERROR: $n gprof files for $RANKS ranks, see $PWD" >&2; exit 1; }
 report -p gmon.rank* > "$results/gprof_flat_all_ranks.log"
 report -q gmon.rank* > "$results/gprof_calls_all_ranks.log"
-# The ranks with the least, median and most computation, chosen by summarize.py.
-while read -r label rank; do
-    report -p "gmon.rank$rank".* > "$results/gprof_flat_${label}_rank$rank.log"
-done < "$results/selected_ranks.log"
+# One flat profile per rank. selected_ranks.log names the ranks with the least, median and most computation.
+mkdir "$results/gprof_ranks"
+for rank in $(seq 0 $((RANKS - 1))); do
+    report -p "gmon.rank$rank".* > "$results/gprof_ranks/rank$rank.log"
+done
+# Which cells each rank owned, needed to draw these numbers on the globe.
+if [ "$RANKS" -gt 1 ]; then
+    cp "$runs/$MESH.graph.info.part.$RANKS" "$results/"
+fi
 
 cat "$results/profile_summary.log"
 echo "Bring back: $results"
