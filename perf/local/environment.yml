@@ -1,0 +1,21 @@
+# conda env create -f environment.yml
+# conda activate mpas-model
+name: mpas-model
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - numpy
+  - netcdf4
+  - gfortran
+  - gxx
+  - binutils        # gprof
+  - make
+  - openmpi
+  - openmpi-mpicc
+  - openmpi-mpicxx
+  - openmpi-mpifort
+  - libpnetcdf
+  - metis           # gpmetis
+  - libunwind       # for building mpiP
